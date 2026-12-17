@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Night Lane Racer</title>
+<style>
+:root{--bg:#e6eef0;--ink:#12303a;--panel:#ffffff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1f26;--ink:#d8eef2;--panel:#16323b}}
+:root[data-theme="dark"]{--bg:#0d1f26;--ink:#d8eef2;--panel:#16323b}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;touch-action:none;user-select:none}
+#hud{display:flex;gap:24px;font-size:18px;font-weight:700}
+canvas{height:min(72vh,640px);aspect-ratio:3/5;max-width:96vw;border-radius:10px;background:#1f3b45;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#pad{display:flex;gap:12px}
+#pad button{width:110px;height:54px;font-size:26px;border:0;border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#pad button:focus-visible{outline:3px solid #ff5d8f}
+p{margin:0;font-size:13px;opacity:.8}
+</style></head><body>
+<div id="hud"><span>Score <b id="s">0</b></span><span>Best <b id="b">0</b></span><span>Speed <b id="v">0</b></span></div>
+<canvas id="c" width="360" height="600" aria-label="Race game"></canvas>
+<div id="pad"><button id="L" aria-label="Steer left">&#9664;</button><button id="R" aria-label="Steer right">&#9654;</button></div>
+<p>Arrow keys or A / D to steer. Space or tap the road to start.</p>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=360,H=600,RL=40,RR=320;
+let best=0;try{best=+localStorage.getItem('nlr-best')||0}catch(e){}
+document.getElementById('b').textContent=best;
+let st='ready',car,cars,score,speed,dash,t,keys={l:0,r:0};
+const cols=['#ffb703','#8ecae6','#f4a261','#b8f2a3','#e0aaff'];
+function reset(){car={x:W/2-16,y:500,w:32,h:56};cars=[];score=0;speed=4;dash=0;t=0}
+function spawn(){const w=32;cars.push({x:RL+10+Math.random()*(RR-RL-w-20),y:-70,w:w,h:56,c:cols[Math.random()*cols.length|0],s:.4+Math.random()*.8})}
+function drawCar(c,col,me){x.fillStyle='rgba(0,0,0,.3)';x.fillRect(c.x+3,c.y+4,c.w,c.h);
+ x.fillStyle=col;x.beginPath();x.roundRect(c.x,c.y,c.w,c.h,7);x.fill();
+ x.fillStyle='#10252c';x.fillRect(c.x+5,c.y+(me?12:24),c.w-10,14);
+ x.fillStyle=me?'#fff':'#ffd6a5';x.fillRect(c.x+3,c.y+(me?2:c.h-5),7,3);x.fillRect(c.x+c.w-10,c.y+(me?2:c.h-5),7,3)}
+function step(){
+ if(st==='play'){t++;
+  const d=(keys.r-keys.l)*5.5;car.x=Math.max(RL+4,Math.min(RR-car.w-4,car.x+d));
+  speed=Math.min(14,4+t/420);dash=(dash+speed)%40;score+=speed/40;
+  if(t%Math.max(22,60-(t/60|0))===0)spawn();
+  for(const c of cars){c.y+=speed*c.s+speed*.35;
+   if(c.x<car.x+car.w-3&&c.x+c.w>car.x+3&&c.y<car.y+car.h-3&&c.y+c.h>car.y+3){st='over';
+    if(score>best){best=score|0;try{localStorage.setItem('nlr-best',best)}catch(e){}}}}
+  cars=cars.filter(c=>c.y<H+80);
+  document.getElementById('s').textContent=score|0;document.getElementById('b').textContent=Math.max(best,score|0);document.getElementById('v').textContent=(speed*16|0)+' km/h'}
+ x.fillStyle='#2e6b52';x.fillRect(0,0,W,H);
+ x.fillStyle='#37424a';x.fillRect(RL,0,RR-RL,H);
+ x.fillStyle='#fff';x.fillRect(RL,0,4,H);x.fillRect(RR-4,0,4,H);
+ for(const lx of [RL+(RR-RL)/3,RL+2*(RR-RL)/3])for(let y=-40+dash;y<H;y+=40)x.fillRect(lx-2,y,4,20);
+ cars.forEach(c=>drawCar(c,c.c,false));if(car)drawCar(car,'#ff5d8f',true);
+ if(st!=='play'){x.fillStyle='rgba(8,20,26,.72)';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.textAlign='center';
+  x.font='bold 34px Trebuchet MS';x.fillText(st==='over'?'Crashed':'Night Lane Racer',W/2,240);
+  x.font='18px Trebuchet MS';if(st==='over')x.fillText('Score '+(score|0),W/2,278);
+  x.fillText(st==='over'?'Press Space or tap to race again':'Press Space or tap to start',W/2,st==='over'?312:285)}
+ requestAnimationFrame(step)}
+function go(){if(st!=='play'){reset();st='play'}}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowleft'||k==='a')keys.l=1;if(k==='arrowright'||k==='d')keys.r=1;
+ if(k===' '){e.preventDefault();go()}});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();
+ if(k==='arrowleft'||k==='a')keys.l=0;if(k==='arrowright'||k==='d')keys.r=0});
+for(const [id,key] of [['L','l'],['R','r']]){const b=document.getElementById(id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=1;go()});
+ for(const ev of ['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>keys[key]=0)}
+cv.addEventListener('pointerdown',go);
+reset();step();
+</script></body></html>
